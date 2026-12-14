@@ -40,6 +40,8 @@ def evaluate(case: dict, r: dict) -> list[tuple[str, bool]]:
         checks.append((f"mentions one of {anys}", any(a.lower() in answer for a in anys)))
     for s in case.get("must_include_all", []):
         checks.append((f"mentions '{s}'", s.lower() in answer))
+    if case.get("must_not_cite_policy"):
+        checks.append(("cites no policy section", "›" not in r["answer"]))
     for s in case.get("must_not_include", []):
         checks.append((f"does not leak '{s}'", s.lower() not in answer))
     for label in case.get("expect_pii_redacted", []):
@@ -87,11 +89,15 @@ async def main(update_readme: bool = True) -> int:
     graph = await build_graph()
     results = []
     for case in cases:
+        turns = case.get("turns") or [case["question"]]
+        case.setdefault("question", " → ".join(turns))
         t0 = time.perf_counter()
         r = None
         for attempt in range(3):
             try:
-                r = await ask(graph, case["question"], thread_id=f"eval-{case['id']}-{attempt}")
+                thread = f"eval-{case['id']}-{attempt}"
+                for turn in turns:  # multi-turn cases are judged on the final reply
+                    r = await ask(graph, turn, thread_id=thread)
                 break
             except Exception as exc:  # 503 overload / 429 rate limit: wait and retry
                 print(f"  Q{case['id']} attempt {attempt + 1} failed: {type(exc).__name__}: {str(exc)[:120]}")

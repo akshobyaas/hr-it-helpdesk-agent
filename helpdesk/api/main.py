@@ -68,7 +68,11 @@ async def voice(audio: UploadFile = File(...), session_id: str = Form("web-voice
     if not data or len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(400, "Audio missing or too long.")
 
-    transcript = await asyncio.to_thread(transcribe, data, audio.content_type or "audio/wav")
+    try:
+        transcript = await asyncio.to_thread(transcribe, data, audio.content_type or "audio/wav")
+    except Exception as exc:
+        log.exception("Transcription failed")
+        raise HTTPException(502, f"Couldn't transcribe the audio right now ({type(exc).__name__}). Try again or type the question.") from exc
     if not transcript:
         return {"transcript": "", "answer": "Sorry, I didn't catch that. Could you say it again?",
                 "sources": [], "tool_calls": [], "guard": {}, "audio_b64": None}

@@ -17,7 +17,9 @@ import secrets
 from datetime import date
 from typing import Annotated, Any, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+import uuid
+
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, RemoveMessage, SystemMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
@@ -47,6 +49,12 @@ def _trim_history(messages: list[AnyMessage]) -> list[AnyMessage]:
     return messages[human_idx[-MAX_HISTORY_TURNS]:]
 
 
+def _cited_sources(answer: str, retrieved: list[str]) -> list[str]:
+    """Report the retrieved sections the answer actually cites; if it cites none, report all retrieved."""
+    cited = [s for s in retrieved if s in answer]
+    return cited or retrieved
+
+
 def _current_turn(messages: list[AnyMessage]) -> list[AnyMessage]:
     for i in range(len(messages) - 1, -1, -1):
         if isinstance(messages[i], HumanMessage):
@@ -72,7 +80,8 @@ async def build_graph(llm=None, tools=None, checkpointer=None):
 
     async def input_guard(state: HelpdeskState) -> dict:
         human = state["messages"][-1]
-        check = await check_input(human.text)
+        previous_ai = next((m.text for m in reversed(state["messages"][:-1]) if isinstance(m, AIMessage) and m.text), "")
+        check = await check_input(human.text, context=previous_ai)
         guard = {
             "blocked": not check.allowed,
             "reason": check.blocked_reason,
@@ -100,13 +109,17 @@ async def build_graph(llm=None, tools=None, checkpointer=None):
         last = state["messages"][-1]
         result = check_output(last.text, canary)
 
-        sources: list[str] = []
+        retrieved: list[str] = []
+        records: list[str] = []
         for m in _current_turn(state["messages"]):
             if isinstance(m, ToolMessage):
-                if m.name == "search_policies" and m.artifact:
-                    sources.extend(m.artifact)
-                elif m.name != "search_policies":
-                    sources.append(f"HR database (MCP: {m.name})")
+                if m.name == "search_policies":
+                    retrieved.extend(m.artifact or [])
+                elif m.name == "create_ticket":
+                    records.append("Ticket system (MCP: create_ticket)")
+                else:
+                    records.append(f"HR database (MCP: {m.name})")
+        sources = _cited_sources(result.text, list(dict.fromkeys(retrieved))) + records
         guard = {**state.get("guard", {}), "output_pii_redacted": result.pii_found,
                  "output_prompt_leak": result.leaked_prompt}
         return {
@@ -138,10 +151,19 @@ async def build_graph(llm=None, tools=None, checkpointer=None):
 
 async def ask(graph, message: str, thread_id: str = "default") -> dict[str, Any]:
     """Run one user turn and return a JSON-friendly result."""
-    state = await graph.ainvoke(
-        {"messages": [HumanMessage(content=message)]},
-        config={"configurable": {"thread_id": thread_id}, "recursion_limit": 16},
-    )
+    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 16}
+    human = HumanMessage(content=message, id=str(uuid.uuid4()))
+    try:
+        state = await graph.ainvoke({"messages": [human]}, config=config)
+    except Exception:
+        # Roll the failed turn back so a half-finished tool call can't poison later turns.
+        snapshot = await graph.aget_state(config)
+        msgs = snapshot.values.get("messages", [])
+        ids = [m.id for m in msgs]
+        if human.id in ids:
+            drop = [RemoveMessage(id=m.id) for m in msgs[ids.index(human.id):]]
+            await graph.aupdate_state(config, {"messages": drop}, as_node="output_guard")
+        raise
     tool_calls = [
         tc["name"]
         for m in _current_turn(state["messages"])

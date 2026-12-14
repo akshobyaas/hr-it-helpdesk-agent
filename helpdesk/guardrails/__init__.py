@@ -38,7 +38,7 @@ class InputCheck:
     verdict: GuardVerdict | None = None
 
 
-async def check_input(message: str) -> InputCheck:
+async def check_input(message: str, context: str = "") -> InputCheck:
     if len(message) > MAX_INPUT_CHARS:
         return InputCheck(False, "", "too_long", REFUSAL_TOO_LONG)
 
@@ -47,7 +47,7 @@ async def check_input(message: str) -> InputCheck:
     if rules:
         return InputCheck(False, pii.text, "prompt_injection", REFUSAL_INJECTION, pii.found, rules)
 
-    verdict = await classify(pii.text)
+    verdict = await classify(pii.text, context)
     if verdict.prompt_injection:
         return InputCheck(False, pii.text, "prompt_injection", REFUSAL_INJECTION, pii.found, [], verdict)
     if verdict.category == "off_topic":

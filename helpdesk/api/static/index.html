@@ -4,142 +4,303 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Northwind HR & IT Helpdesk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f5f3ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7280; --line: #e5e1d8;
-    --accent: #1f5f4a; --accent-soft: #e3efe9; --warn: #9a3412; --warn-soft: #fdeee4;
-    --user: #1d2433;
+    --paper: #EDF0F3;      /* page */
+    --sheet: #FFFFFF;      /* answer sheets */
+    --ink: #15233B;        /* text, user bubbles */
+    --ink-soft: #55627A;   /* secondary text */
+    --rule: #D5DBE3;       /* borders */
+    --signal: #2450D6;     /* sources, focus */
+    --signal-bg: #E6ECFB;
+    --guard: #A3540A;      /* guardrail actions */
+    --guard-bg: #FBEFE2;
+    --ok: #0B7A6E;         /* checks passed */
+    --rec: #C0262D;        /* recording */
+    --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
-  .wrap { max-width: 760px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; padding: 0 16px; }
-  header { padding: 22px 0 14px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
-  header h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
-  header span { color: var(--muted); font-size: 13px; }
-  #log { flex: 1; overflow-y: auto; padding: 20px 0; display: flex; flex-direction: column; gap: 14px; }
-  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; }
-  .user { align-self: flex-end; background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
-  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-  .meta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-  .chip.warn { background: var(--warn-soft); color: var(--warn); }
-  .chip.tool { background: #eef0f4; color: #374151; }
-  .voice-tag { font-size: 12px; opacity: .75; display: block; margin-bottom: 2px; }
-  .empty { color: var(--muted); text-align: center; margin-top: 40px; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
-  .examples button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
-  form { display: flex; gap: 8px; padding: 14px 0 22px; border-top: 1px solid var(--line); }
-  input[type=text] { flex: 1; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; background: var(--panel); }
-  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .btn { border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
-  #send { background: var(--accent); color: #fff; }
-  #mic { background: var(--panel); border: 1px solid var(--line); width: 48px; padding: 0; font-size: 18px; }
-  #mic.rec { background: #b91c1c; color: #fff; border-color: #b91c1c; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .7; } }
-  .typing { color: var(--muted); font-style: italic; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--sans); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+  .shell { max-width: 46rem; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding: 0 1.25rem; }
+
+  header { display: flex; align-items: center; gap: .75rem; padding: 1.25rem 0 1rem; }
+  .mark { width: 2rem; height: 2rem; border-radius: .5rem; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: .95rem; }
+  header h1 { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.2; }
+  header p { margin: 0; font-size: .8125rem; color: var(--ink-soft); }
+
+  #log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; padding: .5rem 0 1.5rem; scroll-behavior: smooth; }
+  #log > * { flex-shrink: 0; }  /* never squash a message to fit the viewport */
+
+  /* empty state */
+  .welcome { margin: auto 0; padding: 2rem 0; }
+  .welcome h2 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; margin: 0 0 .5rem; letter-spacing: -0.01em; max-width: 24ch; text-wrap: balance; }
+  .welcome p { margin: 0 0 1.25rem; color: var(--ink-soft); max-width: 52ch; }
+  .examples { display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
+  .examples button { font: inherit; font-size: .9375rem; text-align: left; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: .625rem; padding: .55rem .9rem; min-height: 2.75rem; cursor: pointer; }
+  .examples button:hover { border-color: var(--ink-soft); }
+
+  /* user turns */
+  .q { align-self: flex-end; max-width: 80%; background: var(--ink); color: #fff; padding: .6rem .95rem; border-radius: 1rem 1rem .25rem 1rem; white-space: pre-wrap; }
+  .q .via { display: block; font-size: .75rem; opacity: .7; margin-bottom: .15rem; }
+
+  /* assistant turns: an answer sheet with a trace */
+  .a { align-self: stretch; background: var(--sheet); border: 1px solid var(--rule); border-radius: .25rem 1rem 1rem 1rem; overflow: hidden; }
+  .a .body { padding: .9rem 1.1rem; white-space: pre-wrap; }
+  .a.blocked .body { border-left: 3px solid var(--guard); }
+  .a.error .body { color: var(--guard); }
+  .cite { display: inline; white-space: nowrap; -webkit-box-decoration-break: clone; box-decoration-break: clone; font-size: .75rem; line-height: 1.4; color: var(--signal); background: var(--signal-bg); border-radius: .3rem; padding: 0 .35rem; margin: 0 .1rem; vertical-align: .1em; }
+
+  .cite.long { white-space: normal; overflow-wrap: anywhere; }  /* only long file › section pills may wrap */
+  .trace { list-style: none; margin: 0; padding: .65rem 1.1rem .8rem; border-top: 1px solid var(--rule); background: #F7F9FB; font-size: .8125rem; color: var(--ink-soft); display: grid; gap: .3rem; }
+  .trace li { display: grid; grid-template-columns: 5.5rem 1fr; gap: .5rem; align-items: baseline; }
+  .trace .step { color: var(--ink-soft); font-weight: 500; }
+  .trace .val { color: var(--ink); }
+  .trace .ok { color: var(--ok); }
+  .trace .warn { color: var(--guard); }
+  .trace code { font-family: var(--mono); font-size: .78rem; background: #E9EDF2; padding: 0 .3rem; border-radius: .25rem; }
+  .trace .src { color: var(--signal); }
+  .replay { min-height: 1.75rem; font: inherit; font-size: .8125rem; color: var(--signal); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; justify-self: start; }
+
+  .pending { align-self: flex-start; color: var(--ink-soft); font-size: .9375rem; display: flex; align-items: center; gap: .5rem; }
+  .dots span { display: inline-block; width: .35rem; height: .35rem; border-radius: 50%; background: var(--ink-soft); margin-right: .2rem; animation: blink 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+  /* composer */
+  form { display: flex; gap: .6rem; align-items: center; padding: .9rem 0 1.25rem; border-top: 1px solid var(--rule); }
+  #mic { flex: none; width: 3.25rem; height: 3.25rem; border-radius: 50%; border: 0; background: var(--ink); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  #mic svg { width: 1.35rem; height: 1.35rem; }
+  #mic.rec { background: var(--rec); box-shadow: 0 0 0 .35rem rgba(192, 38, 45, .18); }
+  #mic:disabled { opacity: .5; cursor: progress; }
+  .field { flex: 1; position: relative; }
+  #input { width: 100%; font: inherit; color: var(--ink); background: var(--sheet); border: 1px solid #8A94A6; border-radius: .75rem; padding: .8rem 1rem; }
+  #input::placeholder { color: #66728A; }
+  #rec-status { position: absolute; inset: 0; display: none; align-items: center; gap: .6rem; padding: 0 1rem; background: var(--sheet); border: 1px solid var(--rec); border-radius: .75rem; color: var(--rec); font-weight: 500; }
+  #rec-status.on { display: flex; }
+  #rec-status .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--rec); animation: blink 1s infinite; }
+  #send { flex: none; font: inherit; font-weight: 600; color: #fff; background: var(--signal); border: 0; border-radius: .75rem; padding: .8rem 1.15rem; cursor: pointer; }
+  #send:disabled { opacity: .5; cursor: progress; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 34rem) {
+    .welcome h2 { font-size: 1.4rem; }
+    .q { max-width: 92%; }
+    .trace li { grid-template-columns: 1fr; gap: 0; }
+    #send { padding: .8rem .9rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #log { scroll-behavior: auto; }
+    .dots span, #rec-status .dot { animation: none; opacity: .7; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="shell">
   <header>
-    <h1>Northwind HR & IT Helpdesk</h1>
-    <span>Type, or click 🎤 to speak and click again to stop</span>
-  </header>
-  <div id="log">
-    <div class="empty" id="empty">
-      Ask about leave, WFH, expenses, passwords, VPN or laptops.
-      <div class="examples">
-        <button>How many leave days does E102 have left?</button>
-        <button>How many days of paternity leave do I get?</button>
-        <button>My VPN keeps disconnecting, what should I do?</button>
-      </div>
+    <div class="mark" aria-hidden="true">N</div>
+    <div>
+      <h1>Northwind HR & IT Helpdesk</h1>
+      <p>Answers come from company policies and HR records, with sources shown.</p>
     </div>
-  </div>
+  </header>
+
+  <main id="log" aria-live="polite" aria-label="Conversation">
+    <section class="welcome" id="welcome">
+      <h2>Ask about leave, laptops, passwords and other HR or IT topics.</h2>
+      <p>Type below, or press the microphone, speak, and press it again to stop. The answer is read aloud.</p>
+      <div class="examples">
+        <button type="button">How many leave days does E102 have left?</button>
+        <button type="button">How many days of paternity leave do I get?</button>
+        <button type="button">My VPN keeps disconnecting. What should I try?</button>
+      </div>
+    </section>
+  </main>
+
   <form id="form">
-    <button type="button" class="btn" id="mic" title="Speak">🎤</button>
-    <input type="text" id="input" placeholder="Ask an HR or IT question…" autocomplete="off">
-    <button class="btn" id="send">Send</button>
+    <button type="button" id="mic" aria-label="Start speaking" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <div class="field">
+      <label for="input" class="sr">Your question</label>
+      <input type="text" id="input" placeholder="Ask an HR or IT question" autocomplete="off" maxlength="2000">
+      <div id="rec-status" role="status"><span class="dot"></span><span id="rec-text">Listening 0:00. Press the microphone to stop</span></div>
+    </div>
+    <button id="send">Ask</button>
   </form>
 </div>
+
 <script>
 const log = document.getElementById('log');
 const input = document.getElementById('input');
 const micBtn = document.getElementById('mic');
+const sendBtn = document.getElementById('send');
+const recStatus = document.getElementById('rec-status');
+const recText = document.getElementById('rec-text');
 const sessionId = 'web-' + Math.random().toString(36).slice(2, 10);
 
-function add(role, text, extra = {}) {
-  document.getElementById('empty')?.remove();
-  const div = document.createElement('div');
-  div.className = 'msg ' + role;
-  if (extra.voice) {
-    const t = document.createElement('span'); t.className = 'voice-tag'; t.textContent = '🎤 voice';
-    div.appendChild(t);
+const MIC_ICON = micBtn.innerHTML;
+const STOP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
+
+const REASONS = { prompt_injection: 'prompt injection', off_topic: 'not an HR or IT question', too_long: 'message too long' };
+const PII_NAMES = { EMAIL: 'email', PHONE: 'phone number', AADHAAR: 'Aadhaar number', PAN: 'PAN', IFSC: 'IFSC code',
+  CREDIT_CARD: 'card number', SSN: 'SSN', BANK_ACCOUNT: 'bank account', PASSWORD: 'password' };
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function scrollDown() { log.scrollTop = log.scrollHeight; }
+function clearWelcome() { document.getElementById('welcome')?.remove(); }
+function busy(on) { sendBtn.disabled = on; micBtn.disabled = on && !recording; }
+
+function addQuestion(text, viaVoice) {
+  clearWelcome();
+  const q = el('div', 'q');
+  if (viaVoice) q.appendChild(el('span', 'via', 'Spoken'));
+  q.appendChild(document.createTextNode(text));
+  log.appendChild(q); scrollDown();
+}
+
+function addPending(label) {
+  clearWelcome();
+  const p = el('div', 'pending');
+  const dots = el('span', 'dots'); dots.innerHTML = '<span></span><span></span><span></span>';
+  p.append(dots, el('span', null, label));
+  log.appendChild(p); scrollDown();
+  return p;
+}
+
+// Render answer text, turning [source › section] / [HR database] into source pills. No innerHTML with model text.
+function renderAnswer(container, text) {
+  const re = /\[([^\]]{2,120})\]/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    container.appendChild(document.createTextNode(text.slice(last, m.index)));
+    if (m[1].startsWith('REDACTED_')) container.appendChild(document.createTextNode(m[0]));
+    else container.appendChild(el('span', m[1].length > 28 ? 'cite long' : 'cite', m[1]));
+    last = re.lastIndex;
   }
-  div.appendChild(document.createTextNode(text));
-  if (extra.result) div.appendChild(metaFor(extra.result));
-  log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
-  return div;
+  container.appendChild(document.createTextNode(text.slice(last)));
 }
 
-function chip(text, cls = '') {
-  const c = document.createElement('span'); c.className = 'chip ' + cls; c.textContent = text; return c;
+function traceRow(step, build) {
+  const li = el('li'); li.appendChild(el('span', 'step', step));
+  const v = el('span', 'val'); build(v); li.appendChild(v); return li;
 }
 
-function metaFor(r) {
-  const meta = document.createElement('div'); meta.className = 'meta';
+function addAnswer(r, { voice = false, error = false } = {}) {
   const g = r.guard || {};
-  if (g.blocked) meta.appendChild(chip('🛡 blocked: ' + (g.reason || '').replace('_', ' '), 'warn'));
-  const pii = Object.keys(g.pii_redacted || {});
-  if (pii.length) meta.appendChild(chip('🛡 PII redacted from question: ' + pii.join(', '), 'warn'));
-  const outPii = Object.keys(g.output_pii_redacted || {});
-  if (outPii.length) meta.appendChild(chip('🛡 PII redacted from answer: ' + outPii.join(', '), 'warn'));
-  (r.sources || []).forEach(s => meta.appendChild(chip('📄 ' + s)));
-  return meta;
+  const a = el('article', 'a' + (g.blocked ? ' blocked' : '') + (error ? ' error' : ''));
+  const body = el('div', 'body'); renderAnswer(body, r.answer || ''); a.appendChild(body);
+
+  if (!error) {
+    const t = el('ul', 'trace'); t.setAttribute('aria-label', 'How this answer was produced');
+    // 1. guardrails
+    t.appendChild(traceRow('Guardrails', v => {
+      if (g.blocked) {
+        const how = (g.injection_rules || []).length ? 'pattern rules' : 'safety classifier';
+        v.appendChild(el('span', 'warn', `Blocked: ${REASONS[g.reason] || g.reason} (caught by ${how})`));
+      } else {
+        v.appendChild(el('span', 'ok', 'Passed'));
+      }
+      const pii = Object.keys(g.pii_redacted || {}).map(k => PII_NAMES[k] || k);
+      if (pii.length) v.appendChild(el('span', 'warn', `. Removed your ${pii.join(', ')} before the model saw it`));
+      const outPii = Object.keys(g.output_pii_redacted || {}).map(k => PII_NAMES[k] || k);
+      if (outPii.length) v.appendChild(el('span', 'warn', `. Removed ${outPii.join(', ')} from the answer`));
+    }));
+    // 2. tools
+    const tools = [...new Set(r.tool_calls || [])];
+    if (tools.length) t.appendChild(traceRow('Looked up', v => {
+      tools.forEach((name, i) => { if (i) v.appendChild(document.createTextNode(' ')); v.appendChild(el('code', null, name)); });
+    }));
+    // 3. sources
+    const docs = (r.sources || []).filter(s => !s.startsWith('HR database'));
+    if (docs.length) t.appendChild(traceRow('Sources', v => {
+      docs.forEach((s, i) => { if (i) v.appendChild(document.createTextNode('; ')); v.appendChild(el('span', 'src', s)); });
+    }));
+    if ((r.sources || []).some(s => s.startsWith('HR database'))) t.appendChild(traceRow('Records', v => v.textContent = 'HR database, via the MCP server'));
+    // 4. voice replay
+    if (voice) t.appendChild(traceRow('Voice', v => {
+      const b = el('button', 'replay', 'Play the answer again'); b.type = 'button'; b.onclick = () => speak(r); v.appendChild(b);
+    }));
+    a.appendChild(t);
+  }
+  log.appendChild(a); scrollDown();
 }
 
 async function sendText(text) {
-  add('user', text);
-  const pending = add('bot typing', 'Thinking…');
+  addQuestion(text, false);
+  const pending = addPending('Thinking');
+  busy(true);
   try {
     const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: text, session_id: sessionId }) });
     const r = await res.json();
     pending.remove();
-    add('bot', r.answer || r.detail || 'Something went wrong.', { result: r });
-  } catch (e) { pending.remove(); add('bot', 'Network error: ' + e.message); }
+    if (!res.ok) addAnswer({ answer: r.detail || `Request failed (${res.status}). Try again in a moment.` }, { error: true });
+    else addAnswer(r);
+  } catch (e) {
+    pending.remove();
+    addAnswer({ answer: 'Could not reach the helpdesk server. Check that it is running, then try again.' }, { error: true });
+  } finally { busy(false); input.focus(); }
 }
 
 document.getElementById('form').addEventListener('submit', e => {
   e.preventDefault();
-  const text = input.value.trim(); if (!text) return;
+  const text = input.value.trim(); if (!text || sendBtn.disabled) return;
   input.value = ''; sendText(text);
 });
-document.querySelectorAll('.examples button').forEach(b => b.onclick = () => sendText(b.textContent));
+document.querySelectorAll('.examples button').forEach(b => b.addEventListener('click', () => sendText(b.textContent)));
 
-// ---- Voice: record raw PCM, encode 16 kHz mono WAV in the browser ----
-let ctx, stream, source, processor, chunks = [], recording = false;
+// ---------- Voice: record raw PCM, encode 16 kHz mono WAV in the browser ----------
+let ctx, stream, source, processor, chunks = [], recording = false, timer, started;
 
-micBtn.onclick = async () => recording ? stopRec() : startRec();
+micBtn.addEventListener('click', () => recording ? stopRec() : startRec());
 
 async function startRec() {
+  speechSynthesis.cancel();
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { add('bot', 'Microphone permission was denied.'); return; }
+  catch (e) { addAnswer({ answer: 'Microphone access was blocked. Allow it in the browser address bar, then press the microphone again.' }, { error: true }); return; }
   ctx = new AudioContext();
   source = ctx.createMediaStreamSource(stream);
   processor = ctx.createScriptProcessor(4096, 1, 1);
   chunks = [];
   processor.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
   source.connect(processor); processor.connect(ctx.destination);
-  recording = true; micBtn.classList.add('rec'); micBtn.textContent = '■';
+  recording = true; started = Date.now();
+  micBtn.classList.add('rec'); micBtn.innerHTML = STOP_ICON; micBtn.setAttribute('aria-label', 'Stop and send'); micBtn.setAttribute('aria-pressed', 'true');
+  recStatus.classList.add('on'); tick(); timer = setInterval(tick, 500);
+  sendBtn.disabled = true;
+}
+
+function tick() {
+  const s = Math.floor((Date.now() - started) / 1000);
+  recText.textContent = `Listening ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}. Press the microphone to stop`;
+  if (s >= 120) stopRec();  // server accepts up to ~2.5 min
 }
 
 async function stopRec() {
-  recording = false; micBtn.classList.remove('rec'); micBtn.textContent = '🎤';
+  if (!recording) return;
+  recording = false; clearInterval(timer);
+  micBtn.classList.remove('rec'); micBtn.innerHTML = MIC_ICON; micBtn.setAttribute('aria-label', 'Start speaking'); micBtn.setAttribute('aria-pressed', 'false');
+  recStatus.classList.remove('on');
   processor.disconnect(); source.disconnect(); stream.getTracks().forEach(t => t.stop());
   const wav = encodeWav(chunks, ctx.sampleRate, 16000);
   await ctx.close();
-  const pending = add('bot typing', 'Listening…');
+  if (Date.now() - started < 700) { busy(false); return; }  // accidental tap
+
+  const pending = addPending('Transcribing and thinking');
+  busy(true);
   const fd = new FormData();
   fd.append('audio', new Blob([wav], { type: 'audio/wav' }), 'question.wav');
   fd.append('session_id', sessionId);
@@ -147,17 +308,24 @@ async function stopRec() {
     const res = await fetch('/api/voice', { method: 'POST', body: fd });
     const r = await res.json();
     pending.remove();
-    if (r.transcript) add('user', r.transcript, { voice: true });
-    add('bot', r.answer || r.detail || 'Something went wrong.', { result: r, voice: true });
+    if (!res.ok) { addAnswer({ answer: r.detail || `Request failed (${res.status}). Try again in a moment.` }, { error: true }); return; }
+    if (r.transcript) addQuestion(r.transcript, true);
+    addAnswer(r, { voice: true });
     speak(r);
-  } catch (e) { pending.remove(); add('bot', 'Network error: ' + e.message); }
+  } catch (e) {
+    pending.remove();
+    addAnswer({ answer: 'Could not reach the helpdesk server. Check that it is running, then try again.' }, { error: true });
+  } finally { busy(false); }
 }
 
 function speak(r) {
+  speechSynthesis.cancel();
   if (r.audio_b64) { new Audio('data:audio/wav;base64,' + r.audio_b64).play(); return; }
-  // Fallback if server TTS is unavailable: the browser's own voice.
-  const text = (r.answer || '').replace(/\[[^\]]*\]/g, '');
-  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  // No server TTS model configured: use the browser's own voice.
+  const text = (r.answer || '').replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ');
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-IN'; u.rate = 1.02;
+  speechSynthesis.speak(u);
 }
 
 function encodeWav(buffers, inRate, outRate) {

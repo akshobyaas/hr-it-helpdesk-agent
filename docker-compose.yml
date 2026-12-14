@@ -10,9 +10,10 @@ services:
       - ./db:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # localhost only
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-helpdesk} -d ${POSTGRES_DB:-helpdesk}"]
+      # -h 127.0.0.1: check TCP, which only opens after the init scripts finish (the socket opens earlier)
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-helpdesk} -d ${POSTGRES_DB:-helpdesk}"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -38,7 +39,7 @@ services:
       MCP_HOST: 0.0.0.0
       MCP_PORT: "8001"
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"   # localhost only: the MCP server has no auth of its own
     depends_on:
       db:
         condition: service_healthy

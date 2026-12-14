@@ -5,6 +5,8 @@ Idempotent: the table is replaced on each run, inside one transaction.
 """
 from __future__ import annotations
 
+import time
+
 import psycopg
 from pgvector.psycopg import register_vector
 
@@ -19,7 +21,17 @@ def ingest() -> int:
         raise SystemExit(f"No markdown files found in {settings.docs_dir}")
     vectors = embed([c.embed_text for c in chunks], "RETRIEVAL_DOCUMENT")
 
-    with psycopg.connect(settings.admin_database_url) as conn:
+    conn = None
+    for attempt in range(15):  # the database may still be finishing its init scripts
+        try:
+            conn = psycopg.connect(settings.admin_database_url)
+            break
+        except psycopg.OperationalError:
+            print(f"Database not ready, retrying ({attempt + 1}/15)...", flush=True)
+            time.sleep(2)
+    if conn is None:
+        raise SystemExit("Could not connect to the database")
+    with conn:
         register_vector(conn)
         with conn.cursor() as cur:
             cur.execute("TRUNCATE policy_chunks RESTART IDENTITY")

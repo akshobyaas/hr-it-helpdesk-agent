@@ -28,7 +28,7 @@ class Settings:
     stt_model: str = os.getenv("STT_MODEL", "gemini-3.1-flash-lite")
     tts_model: str = os.getenv("TTS_MODEL", "")
     tts_voice: str = os.getenv("TTS_VOICE", "Kore")
-    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "30"))
+    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "20"))
     # Tried in order if a model is overloaded (503), rate-limited (429) or retired (404).
     llm_fallback_models: tuple[str, ...] = tuple(
         m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.5-flash").split(",") if m.strip()
