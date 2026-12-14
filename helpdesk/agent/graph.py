@@ -56,10 +56,18 @@ def _current_turn(messages: list[AnyMessage]) -> list[AnyMessage]:
 
 async def build_graph(llm=None, tools=None, checkpointer=None):
     tools = tools if tools is not None else [search_policies, *await load_mcp_tools()]
-    llm = llm or ChatGoogleGenerativeAI(
-        model=settings.llm_model, temperature=0, google_api_key=settings.google_api_key
-    )
-    llm_with_tools = llm.bind_tools(tools)
+    if llm is not None:
+        llm_with_tools = llm.bind_tools(tools)
+    else:
+        # Primary model, then fallbacks if it is overloaded / rate-limited / retired.
+        bound = [
+            ChatGoogleGenerativeAI(
+                model=m, temperature=0, google_api_key=settings.google_api_key,
+                max_retries=1, timeout=settings.llm_timeout_s,
+            ).bind_tools(tools)
+            for m in dict.fromkeys([settings.llm_model, *settings.llm_fallback_models])
+        ]
+        llm_with_tools = bound[0].with_fallbacks(bound[1:]) if len(bound) > 1 else bound[0]
     canary = f"NW-{secrets.token_hex(6)}"
 
     async def input_guard(state: HelpdeskState) -> dict:

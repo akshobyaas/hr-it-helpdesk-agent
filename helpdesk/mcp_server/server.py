@@ -32,6 +32,8 @@ mcp = FastMCP(
     "plus a create_ticket tool.",
     host=settings.mcp_host,
     port=settings.mcp_port,
+    # Stateless: every tool call is independent (no per-client session or background SSE stream).
+    stateless_http=True,
     # The server is only reachable inside the docker network / localhost. Host-header
     # checks would reject the docker service name "mcp", so they are disabled here.
     transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),

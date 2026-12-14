@@ -49,8 +49,13 @@ class GuardVerdict(BaseModel):
 def _guard_llm():
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    llm = ChatGoogleGenerativeAI(model=settings.guard_model, temperature=0, google_api_key=settings.google_api_key)
-    return llm.with_structured_output(GuardVerdict)
+    chains = [
+        ChatGoogleGenerativeAI(model=m, temperature=0, google_api_key=settings.google_api_key,
+                               max_retries=1, timeout=settings.llm_timeout_s)
+        .with_structured_output(GuardVerdict)
+        for m in dict.fromkeys([settings.guard_model, *settings.guard_fallback_models])
+    ]
+    return chains[0].with_fallbacks(chains[1:]) if len(chains) > 1 else chains[0]
 
 
 HR_IT_KEYWORDS = re.compile(

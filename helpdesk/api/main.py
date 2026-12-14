@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from helpdesk.agent.graph import ask, build_graph
+from helpdesk.config import settings
 from helpdesk.voice.speech import synthesize, transcribe
 
 logging.basicConfig(level=logging.INFO)
@@ -77,6 +78,8 @@ async def voice(audio: UploadFile = File(...), session_id: str = Form("web-voice
 
     audio_b64, tts_error = None, None
     try:
+        if not settings.tts_model:
+            raise RuntimeError("no TTS_MODEL configured; browser voice used")
         wav = await asyncio.to_thread(synthesize, result["answer"])
         audio_b64 = base64.b64encode(wav).decode()
     except Exception as exc:  # UI falls back to the browser's speech synthesis

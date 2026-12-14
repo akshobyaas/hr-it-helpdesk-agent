@@ -30,12 +30,18 @@ def _client():
 def transcribe(audio: bytes, mime_type: str = "audio/wav") -> str:
     from google.genai import types
 
-    resp = _client().models.generate_content(
-        model=settings.stt_model,
-        contents=[types.Part.from_bytes(data=audio, mime_type=mime_type), STT_PROMPT],
-        config=types.GenerateContentConfig(temperature=0),
-    )
-    return (resp.text or "").strip()
+    last_exc: Exception | None = None
+    for model in dict.fromkeys([settings.stt_model, *settings.llm_fallback_models]):
+        try:
+            resp = _client().models.generate_content(
+                model=model,
+                contents=[types.Part.from_bytes(data=audio, mime_type=mime_type), STT_PROMPT],
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            return (resp.text or "").strip()
+        except Exception as exc:  # overloaded / rate-limited: try the next model
+            last_exc = exc
+    raise last_exc  # type: ignore[misc]
 
 
 def speakable(text: str) -> str:
