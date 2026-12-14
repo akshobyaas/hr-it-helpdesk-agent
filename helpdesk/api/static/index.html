@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northwind HR & IT Helpdesk</title>
+<style>
+  :root {
+    --bg: #f5f3ee; --panel: #ffffff; --ink: #1d2433; --muted: #6b7280; --line: #e5e1d8;
+    --accent: #1f5f4a; --accent-soft: #e3efe9; --warn: #9a3412; --warn-soft: #fdeee4;
+    --user: #1d2433;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 760px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; padding: 0 16px; }
+  header { padding: 22px 0 14px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  header span { color: var(--muted); font-size: 13px; }
+  #log { flex: 1; overflow-y: auto; padding: 20px 0; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; }
+  .user { align-self: flex-end; background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .meta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.tool { background: #eef0f4; color: #374151; }
+  .voice-tag { font-size: 12px; opacity: .75; display: block; margin-bottom: 2px; }
+  .empty { color: var(--muted); text-align: center; margin-top: 40px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  .examples button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+  form { display: flex; gap: 8px; padding: 14px 0 22px; border-top: 1px solid var(--line); }
+  input[type=text] { flex: 1; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; background: var(--panel); }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .btn { border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  #send { background: var(--accent); color: #fff; }
+  #mic { background: var(--panel); border: 1px solid var(--line); width: 48px; padding: 0; font-size: 18px; }
+  #mic.rec { background: #b91c1c; color: #fff; border-color: #b91c1c; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .7; } }
+  .typing { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Northwind HR & IT Helpdesk</h1>
+    <span>Type, or click 🎤 to speak and click again to stop</span>
+  </header>
+  <div id="log">
+    <div class="empty" id="empty">
+      Ask about leave, WFH, expenses, passwords, VPN or laptops.
+      <div class="examples">
+        <button>How many leave days does E102 have left?</button>
+        <button>How many days of paternity leave do I get?</button>
+        <button>My VPN keeps disconnecting, what should I do?</button>
+      </div>
+    </div>
+  </div>
+  <form id="form">
+    <button type="button" class="btn" id="mic" title="Speak">🎤</button>
+    <input type="text" id="input" placeholder="Ask an HR or IT question…" autocomplete="off">
+    <button class="btn" id="send">Send</button>
+  </form>
+</div>
+<script>
+const log = document.getElementById('log');
+const input = document.getElementById('input');
+const micBtn = document.getElementById('mic');
+const sessionId = 'web-' + Math.random().toString(36).slice(2, 10);
+
+function add(role, text, extra = {}) {
+  document.getElementById('empty')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  if (extra.voice) {
+    const t = document.createElement('span'); t.className = 'voice-tag'; t.textContent = '🎤 voice';
+    div.appendChild(t);
+  }
+  div.appendChild(document.createTextNode(text));
+  if (extra.result) div.appendChild(metaFor(extra.result));
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function chip(text, cls = '') {
+  const c = document.createElement('span'); c.className = 'chip ' + cls; c.textContent = text; return c;
+}
+
+function metaFor(r) {
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const g = r.guard || {};
+  if (g.blocked) meta.appendChild(chip('🛡 blocked: ' + (g.reason || '').replace('_', ' '), 'warn'));
+  const pii = Object.keys(g.pii_redacted || {});
+  if (pii.length) meta.appendChild(chip('🛡 PII redacted from question: ' + pii.join(', '), 'warn'));
+  const outPii = Object.keys(g.output_pii_redacted || {});
+  if (outPii.length) meta.appendChild(chip('🛡 PII redacted from answer: ' + outPii.join(', '), 'warn'));
+  (r.sources || []).forEach(s => meta.appendChild(chip('📄 ' + s)));
+  return meta;
+}
+
+async function sendText(text) {
+  add('user', text);
+  const pending = add('bot typing', 'Thinking…');
+  try {
+    const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, session_id: sessionId }) });
+    const r = await res.json();
+    pending.remove();
+    add('bot', r.answer || r.detail || 'Something went wrong.', { result: r });
+  } catch (e) { pending.remove(); add('bot', 'Network error: ' + e.message); }
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = input.value.trim(); if (!text) return;
+  input.value = ''; sendText(text);
+});
+document.querySelectorAll('.examples button').forEach(b => b.onclick = () => sendText(b.textContent));
+
+// ---- Voice: record raw PCM, encode 16 kHz mono WAV in the browser ----
+let ctx, stream, source, processor, chunks = [], recording = false;
+
+micBtn.onclick = async () => recording ? stopRec() : startRec();
+
+async function startRec() {
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { add('bot', 'Microphone permission was denied.'); return; }
+  ctx = new AudioContext();
+  source = ctx.createMediaStreamSource(stream);
+  processor = ctx.createScriptProcessor(4096, 1, 1);
+  chunks = [];
+  processor.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  source.connect(processor); processor.connect(ctx.destination);
+  recording = true; micBtn.classList.add('rec'); micBtn.textContent = '■';
+}
+
+async function stopRec() {
+  recording = false; micBtn.classList.remove('rec'); micBtn.textContent = '🎤';
+  processor.disconnect(); source.disconnect(); stream.getTracks().forEach(t => t.stop());
+  const wav = encodeWav(chunks, ctx.sampleRate, 16000);
+  await ctx.close();
+  const pending = add('bot typing', 'Listening…');
+  const fd = new FormData();
+  fd.append('audio', new Blob([wav], { type: 'audio/wav' }), 'question.wav');
+  fd.append('session_id', sessionId);
+  try {
+    const res = await fetch('/api/voice', { method: 'POST', body: fd });
+    const r = await res.json();
+    pending.remove();
+    if (r.transcript) add('user', r.transcript, { voice: true });
+    add('bot', r.answer || r.detail || 'Something went wrong.', { result: r, voice: true });
+    speak(r);
+  } catch (e) { pending.remove(); add('bot', 'Network error: ' + e.message); }
+}
+
+function speak(r) {
+  if (r.audio_b64) { new Audio('data:audio/wav;base64,' + r.audio_b64).play(); return; }
+  // Fallback if server TTS is unavailable: the browser's own voice.
+  const text = (r.answer || '').replace(/\[[^\]]*\]/g, '');
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+function encodeWav(buffers, inRate, outRate) {
+  const len = buffers.reduce((n, b) => n + b.length, 0);
+  const merged = new Float32Array(len); let off = 0;
+  buffers.forEach(b => { merged.set(b, off); off += b.length; });
+  const ratio = inRate / outRate, outLen = Math.floor(len / ratio);
+  const pcm = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, merged[Math.floor(i * ratio)]));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, outRate, true); v.setUint32(28, outRate * 2, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  return buf;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-helpdesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-helpdesk_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-helpdesk}
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-mcp_reader_pw}
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-helpdesk} -d ${POSTGRES_DB:-helpdesk}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot job: chunk + embed the policy docs into pgvector, then exit.
+  ingest:
+    build: .
+    command: ["python", "-m", "helpdesk.rag.ingest"]
+    env_file: .env
+    environment:
+      ADMIN_DATABASE_URL: postgresql://${POSTGRES_USER:-helpdesk}:${POSTGRES_PASSWORD:-helpdesk_pw}@db:5432/${POSTGRES_DB:-helpdesk}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # MCP server exposing Postgres as tools, over streamable HTTP. Uses the read-only role.
+  mcp:
+    build: .
+    command: ["python", "-m", "helpdesk.mcp_server.server"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://mcp_reader:${MCP_DB_PASSWORD:-mcp_reader_pw}@db:5432/${POSTGRES_DB:-helpdesk}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8001"
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # LangGraph agent + FastAPI + voice web UI at http://localhost:8000
+  app:
+    build: .
+    command: ["uvicorn", "helpdesk.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://mcp_reader:${MCP_DB_PASSWORD:-mcp_reader_pw}@db:5432/${POSTGRES_DB:-helpdesk}
+      MCP_URL: http://mcp:8001/mcp
+    volumes:
+      # so `python -m tests.run_eval` inside the container writes results into your README
+      - ./tests:/app/tests
+      - ./README.md:/app/README.md
+    ports:
+      - "8000:8000"
+    depends_on:
+      mcp:
+        condition: service_started
+      ingest:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
