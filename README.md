@@ -2,8 +2,6 @@
 
 An HR/IT helpdesk agent built with **LangGraph + Gemini**. It answers policy questions from a vector store with citations, looks up employee data in Postgres through an **MCP server**, enforces **guardrails** (prompt injection, PII, off-topic), and can be used **by voice** through the same pipeline.
 
-> 🎥 **Loom demo:** _add link here_
-
 | Requirement | How it's met |
 |---|---|
 | **RAG** with sources | 7 HR/IT policy docs → section-aware chunks → Gemini embeddings → **pgvector**. Answers cite `[file › section]`. |
